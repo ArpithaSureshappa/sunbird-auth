@@ -194,9 +194,6 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         token.getOtherClaims().put(LtiConstants.CLAIM_CUSTOM, custom);
     }
 
-        logger.info("LtiProtocolMapper: LTI claims injected successfully");
-    }
-
     /**
      * See {@link LtiConstants#MAX_SUBJECT_LENGTH_FOR_LTI} javadoc. Keycloak's federated-user
      * subject format is {@code f:<federation-link-uuid>:<raw-user-id>} - stripping down to the
@@ -226,11 +223,12 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
      * AGS lineitem URL - one common host, read once.
      */
     private static String resolveHost() {
-        String host = LtiConstants.HOST;
+        String host = System.getenv(LtiConstants.HOST);
         if (host == null || host.isEmpty()) {
             logger.warnv("LtiProtocolMapper: {0} env var not set; URLs built from it will be incomplete", LtiConstants.HOST);
             return "";
         }
+        logger.infov("LtiProtocolMapper: resolved {0}={1}", LtiConstants.HOST, host);
         return host;
     }
 
