@@ -159,7 +159,7 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         deepLinkingSettings.put("deep_link_return_url", returnUrl);//igot return url
         deepLinkingSettings.put("accept_types", LtiConstants.ACCEPTED_DEEP_LINKING_TYPES);//"link", "file", "html",
         deepLinkingSettings.put("accept_presentation_document_targets", List.of("iframe", "window"));
-        deepLinkingSettings.put("accept_multiple", false);
+        deepLinkingSettings.put("accept_multiple", true);
         deepLinkingSettings.put("data", ltiMessageHint);
         token.getOtherClaims().put(LtiConstants.CLAIM_DEEP_LINKING_SETTINGS, deepLinkingSettings);
         token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
