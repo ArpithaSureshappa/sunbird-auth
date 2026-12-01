@@ -29,6 +29,10 @@ public final class LtiConstants {
     public static final String CLAIM_DEPLOYMENT_ID = "https://purl.imsglobal.org/spec/lti/claim/deployment_id";
     public static final String CLAIM_TARGET_LINK_URI = "https://purl.imsglobal.org/spec/lti/claim/target_link_uri";
     public static final String CLAIM_RESOURCE_LINK = "https://purl.imsglobal.org/spec/lti/claim/resource_link";
+    public static final String CLAIM_CONTEXT = "https://purl.imsglobal.org/spec/lti/claim/context";
+    public static final String CONTEXT_TYPE_COURSE_SECTION = "http://purl.imsglobal.org/vocab/lis/v2/course#CourseSection";
+    /** Context claim's label/title aren't sourced from real course data - always this fixed value. */
+    public static final String CONTEXT_DEFAULT_NAME = "iGOT Course";
     public static final String CLAIM_ROLES = "https://purl.imsglobal.org/spec/lti/claim/roles";
     public static final String CLAIM_CUSTOM = "https://purl.imsglobal.org/spec/lti/claim/custom";
     public static final String CLAIM_DEEP_LINKING_SETTINGS = "https://purl.imsglobal.org/spec/lti-dl/claim/deep_linking_settings";

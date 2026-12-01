@@ -162,6 +162,17 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         deepLinkingSettings.put("accept_multiple", false);
         deepLinkingSettings.put("data", ltiMessageHint);
         token.getOtherClaims().put(LtiConstants.CLAIM_DEEP_LINKING_SETTINGS, deepLinkingSettings);
+        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
+                buildContextClaim(deploymentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
+    }
+
+    private static Map<String, Object> buildContextClaim(String id, String label, String title) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("id", id);
+        context.put("label", label);
+        context.put("title", title);
+        context.put("type", List.of(LtiConstants.CONTEXT_TYPE_COURSE_SECTION));
+        return context;
     }
 
     private static void putResourceLinkClaims(IDToken token, Map<String, Object> decodedHint, String deploymentId, String ltiMessageHint) {
@@ -190,6 +201,12 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         resourceLink.put("id", ltiMessageHint);
         token.getOtherClaims().put(LtiConstants.CLAIM_RESOURCE_LINK, resourceLink);
 
+        // contentId is iGOT's own stable course identifier (same one used for the AGS lineitem
+        // claim above) - Coursera (the Tool) checks for this claim's presence on launch.
+        // label/title are always a fixed default, not sourced from course data.
+        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
+                buildContextClaim(contentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
+
         Map<String, Object> custom = decodedHint.isEmpty() ? Map.of("id", ltiMessageHint) : decodedHint;
         token.getOtherClaims().put(LtiConstants.CLAIM_CUSTOM, custom);
     }
@@ -217,18 +234,18 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
     }
 
     /**
-     * cios-content-service's own base URL for this environment - same env var name across
-     * dev/qa/etc, each environment sets its own value (e.g. https://portal.dev.karmayogibharat.net,
+     * cios-content-service's own base URL for this environment - LtiConstants.HOST holds the
+     * literal value directly, set per-environment (e.g. https://portal.dev.karmayogibharat.net,
      * https://portal.qa.karmayogibharat.net). Shared by both the Deep Linking return URL and the
      * AGS lineitem URL - one common host, read once.
      */
     private static String resolveHost() {
         String host = LtiConstants.HOST;
         if (host == null || host.isEmpty()) {
-            logger.warnv("LtiProtocolMapper: {0} env var not set; URLs built from it will be incomplete", LtiConstants.HOST);
+            logger.warnv("LtiProtocolMapper: LtiConstants.HOST not set; URLs built from it will be incomplete");
             return "";
         }
-        logger.infov("LtiProtocolMapper: resolved {0}={1}", LtiConstants.HOST, host);
+        logger.infov("LtiProtocolMapper: resolved host={0}", host);
         return host;
     }
 
