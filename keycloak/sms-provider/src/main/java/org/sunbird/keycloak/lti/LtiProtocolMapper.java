@@ -154,7 +154,7 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         token.getOtherClaims().put(LtiConstants.CLAIM_MESSAGE_TYPE, LtiConstants.MESSAGE_TYPE_DEEP_LINKING_REQUEST);
 
         Map<String, Object> deepLinkingSettings = new LinkedHashMap<>();
-        String returnUrl = resolveHost() + LtiConstants.DEEP_LINK_RETURN_URL + "?partnerCode="
+        String returnUrl = resolveDeeplinkHost() + LtiConstants.DEEP_LINK_RETURN_URL + "?partnerCode="
                 + URLEncoder.encode(deploymentId, StandardCharsets.UTF_8).replace("+", "%20");
         deepLinkingSettings.put("deep_link_return_url", returnUrl);//igot return url
         deepLinkingSettings.put("accept_types", LtiConstants.ACCEPTED_DEEP_LINKING_TYPES);//"link", "file", "html",
@@ -234,18 +234,24 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
     }
 
     /**
-     * cios-content-service's own base URL for this environment - LtiConstants.HOST holds the
-     * literal value directly, set per-environment (e.g. https://portal.dev.karmayogibharat.net,
-     * https://portal.qa.karmayogibharat.net). Shared by both the Deep Linking return URL and the
-     * AGS lineitem URL - one common host, read once.
+     * Course launch (AGS lineitem URL) host for this environment - LtiConstants.HOST, distinct
+     * from the Deep Linking return host ({@link #resolveDeeplinkHost()}).
      */
     private static String resolveHost() {
-        String host = LtiConstants.HOST;
+        return resolveHost(LtiConstants.HOST, "LtiConstants.HOST");
+    }
+
+    /** Deep Linking return URL host for this environment - LtiConstants.DEEPLINK_HOST. */
+    private static String resolveDeeplinkHost() {
+        return resolveHost(LtiConstants.DEEPLINK_HOST, "LtiConstants.DEEPLINK_HOST");
+    }
+
+    private static String resolveHost(String host, String constantName) {
         if (host == null || host.isEmpty()) {
-            logger.warnv("LtiProtocolMapper: LtiConstants.HOST not set; URLs built from it will be incomplete");
+            logger.warnv("LtiProtocolMapper: {0} not set; URLs built from it will be incomplete", constantName);
             return "";
         }
-        logger.infov("LtiProtocolMapper: resolved host={0}", host);
+        logger.infov("LtiProtocolMapper: resolved {0}={1}", constantName, host);
         return host;
     }
 

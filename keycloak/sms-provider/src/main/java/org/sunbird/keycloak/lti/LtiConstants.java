@@ -52,9 +52,10 @@ public final class LtiConstants {
             "https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly",
             "https://purl.imsglobal.org/spec/lti-ags/scope/score"
     );
-    /** Env var holding cios-content-service's own direct base URL (not the Kong-routed public
-     *  one) - AGS calls go straight to the service, not through the gateway. */
+    /** Course launch (AGS lineitem URL) host for this environment. */
     public static final String HOST = "https://portal.dev.karmayogibharat.net";
+    /** Deep Linking return URL host for this environment - a separate host from {@link #HOST}. */
+    public static final String DEEPLINK_HOST = "https://cbp.dev.karmayogibharat.net";
     public static final String AGS_LINEITEM_PATH = "/api/ciosIntegration/lti/ags/lineitems/lineitem";
 
     public static final int MAX_SUBJECT_LENGTH_FOR_LTI = 62;
