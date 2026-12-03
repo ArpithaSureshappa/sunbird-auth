@@ -38,7 +38,7 @@ public class Constants {
 	public static final String SUBJECT = "subject";
 	public static final String EMAIL_TEMPLATE_TYPE = "emailTemplateType";
 	public static final String REALM_NAME = "realmName";
-	public static final String SEND_NOTIFICATION_URI = "/user/v1/notification/email";
+	public static final String SEND_NOTIFICATION_URI = "/private/user/v1/notification/email";
 	public static final String SUNBIRD_LMS_BASE_URL = "sunbird_lms_base_url";
 	public static final String SUNBIRD_USER_SERVICE_BASE_URL = "sunbird_user_service_base_url";
 	public static final String SEND_NOTIFICATION_LOCAL_URL = "/v1/notification/email";
@@ -126,4 +126,45 @@ public class Constants {
 	public static final String USER_TYPE = "userType";
 	public static final String IS_VERIFIED = "isVerified";
 	public static final String LOGIN_ID = "loginId";
+	public static final String USER_DECRYPTED_EMAIL = "userDecryptedEmail";
+	public static final String USER_DECRYPTED_PHONE = "userDecryptedPhone";
+	public static final String PERSONAL_DETAILS = "personalDetails";
+	public static final String PRIMARY_EMAIL = "primaryEmail";
+	public static final String MOBILE = "mobile";
+	public static final String CREATE_USER_URI = "/v5/cb/user/ntpc/create";
+	public static final String SAML_PHONE_ATTRIBUTE = "sunbird_saml_phone_attribute";
+	public static final String SAML_FAIL_ON_CREATE_ERROR = "sunbird_saml_fail_on_create_error";
+	public static final String DEFAULT_PHONE_ATTRIBUTE = "phone";
+	public static final String CUSTODIAN_CHANNEL = "sunbird_custodian_channel";
+	public static final String DEFAULT_CUSTODIAN_CHANNEL = "igot";
+	public static final String PHONE_REGEX = "\\d{10}";
+	public static final String ERROR_MISSING_EMAIL = "Missing email in SAML assertion.";
+	public static final String ERROR_MISSING_PHONE = "Missing phone in SAML assertion.";
+	public static final String ERROR_INVALID_PHONE =
+			"Invalid phone in SAML assertion; a 10-digit mobile number is required.";
+	public static final String ERROR_DUPLICATE_ACCOUNT =
+			"Email and phone belong to different existing learner accounts.";
+	public static final String ERROR_PHONE_CHANGED =
+			"This account's registered phone number does not match the one from the identity"
+					+ " provider; contact support to update it.";
+	public static final String ERROR_EMAIL_CHANGED =
+			"This account's registered email does not match the one from the identity provider;"
+					+ " contact support to update it.";
+	public static final String LOOKUP_URI = "/private/user/v1/lookup";
+	public static final String SUCCESS = "SUCCESS";
+	public static final String OK = "OK";
+	public static final String PARAMS = "params";
+	public static final String STATUS = "status";
+	public static final String RESPONSE_CODE = "responseCode";
+	public static final String PUBLIC = "PUBLIC";
+	public static final String CONTENT_TYPE = "Content-Type";
+	public static final String APPLICATION_JSON = "application/json";
+	public static final String AUTHORIZATION = "Authorization";
+	public static final String EMAIL_VERIFIED = "emailVerified";
+	public static final String PHONE_VERIFIED = "phoneVerified";
+	public static final String PROFILE_DETAILS = "profileDetails";
+	public static final String ORGID = "orgId";
+	public static final String FIRST_NAME_KEY = "firstName";
+	public static final String LAST_NAME_KEY = "lastName";
+	public static final String CHANNEL = "channel";
 }
