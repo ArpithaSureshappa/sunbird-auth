@@ -142,8 +142,14 @@ public class Constants {
 	public static final String ERROR_MISSING_PHONE = "Missing phone in SAML assertion.";
 	public static final String ERROR_INVALID_PHONE =
 			"Invalid phone in SAML assertion; a 10-digit mobile number is required.";
-	public static final String ERROR_PHONE_ALREADY_REGISTERED =
-			"This phone is already registered with an existing user.";
+	public static final String ERROR_DUPLICATE_ACCOUNT =
+			"Email and phone belong to different existing learner accounts.";
+	public static final String ERROR_PHONE_CHANGED =
+			"This account's registered phone number does not match the one from the identity"
+					+ " provider; contact support to update it.";
+	public static final String ERROR_EMAIL_CHANGED =
+			"This account's registered email does not match the one from the identity provider;"
+					+ " contact support to update it.";
 	public static final String LOOKUP_URI = "/private/user/v1/lookup";
 	public static final String SUCCESS = "SUCCESS";
 	public static final String OK = "OK";

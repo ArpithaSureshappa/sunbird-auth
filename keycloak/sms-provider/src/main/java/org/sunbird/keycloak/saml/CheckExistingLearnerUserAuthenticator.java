@@ -6,6 +6,7 @@ import jakarta.ws.rs.core.Response;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.jboss.logging.Logger;
@@ -17,6 +18,7 @@ import org.keycloak.broker.provider.BrokeredIdentityContext;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
+import org.sunbird.keycloak.storage.spi.User;
 import org.sunbird.keycloak.storage.spi.UserSearchService;
 import org.sunbird.keycloak.utils.Constants;
 import org.sunbird.keycloak.utils.HttpClientUtil;
@@ -60,9 +62,6 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             BrokeredIdentityContext brokerContext) {
 
         String email = brokerContext.getEmail();
-        if (StringUtils.isBlank(email)) {
-            email = brokerContext.getUserAttribute(Constants.SAML_EMAIL);
-        }
         logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: brokered email=" + email);
 
         if (StringUtils.isBlank(email)) {
@@ -73,43 +72,69 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             return;
         }
 
-        String phone = extractPhone(brokerContext);
+        email = email.toLowerCase();
+
+        String phone = normalizePhone(brokerContext.getUserAttribute(Constants.PHONE));
         logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted phone=" + phone);
 
+        if (StringUtils.isBlank(phone)) {
+            logger.error(
+                    "CheckExistingLearnerUserAuthenticator: brokered identity has no phone attribute;"
+                            + " cannot resolve or create a learner user. email=" + email);
+            handleFailure(context, Constants.ERROR_MISSING_PHONE);
+            return;
+        }
+
+        if (!isValidPhone(phone)) {
+            logger.error(
+                    "CheckExistingLearnerUserAuthenticator: phone from SAML assertion is not a valid"
+                            + " 10-digit number; cannot resolve or create a learner user. email=" + email);
+            handleFailure(context, Constants.ERROR_INVALID_PHONE);
+            return;
+        }
+
         try {
-            boolean emailExists = learnerUserExists(Constants.EMAIL, email.toLowerCase());
-            logger.info("[SAML-SBI-TEST] learnerUserExists(email=" + email + ") = " + emailExists);
+            String emailUserId = lookupUserId(Constants.EMAIL, email);
+            String phoneUserId = lookupUserId(Constants.PHONE, phone);
+            logger.info("[SAML-SBI-TEST] lookup results: emailUserId=" + emailUserId + ", phoneUserId="
+                    + phoneUserId);
 
-            if (emailExists) {
-                setUserToFederatedLearner(context, email);
+            if (emailUserId != null && phoneUserId != null) {
+                if (emailUserId.equals(phoneUserId)) {
+                    setUserToFederatedLearner(context, email);
+                } else {
+                    logger.error(
+                            "CheckExistingLearnerUserAuthenticator: email and phone resolve to different"
+                                    + " learner accounts (emailUserId=" + emailUserId + ", phoneUserId="
+                                    + phoneUserId + "); aborting for email=" + email);
+                    handleConflict(context, Constants.ERROR_DUPLICATE_ACCOUNT);
+                }
                 return;
             }
 
-            // Email is new, so any phone match here belongs to a different account. Phone is only
-            // required from this point on - an existing learner is found purely by email above.
-            if (StringUtils.isBlank(phone)) {
+            if (emailUserId != null) {
+                // Email resolves to an existing learner, but this phone isn't on file for anyone -
+                // the IdP most likely sent an updated phone number for that account.
+                // TODO: once a learner-service update API is wired in here, update the phone on
+                // emailUserId instead of failing.
                 logger.error(
-                        "CheckExistingLearnerUserAuthenticator: brokered identity has no phone attribute;"
-                                + " cannot create learner user. email=" + email);
-                handleFailure(context, Constants.ERROR_MISSING_PHONE);
+                        "CheckExistingLearnerUserAuthenticator: email resolves to an existing learner"
+                                + " (userId=" + emailUserId + ") but phone=" + phone + " is not on file for"
+                                + " any learner; likely an IdP-side phone change. email=" + email);
+                handleConflict(context, Constants.ERROR_PHONE_CHANGED);
                 return;
             }
 
-            if (!isValidPhone(phone)) {
+            if (phoneUserId != null) {
+                // Phone resolves to an existing learner, but this email isn't on file for anyone -
+                // the IdP most likely sent an updated email for that account.
+                // TODO: once a learner-service update API is wired in here, update the email on
+                // phoneUserId instead of failing.
                 logger.error(
-                        "CheckExistingLearnerUserAuthenticator: phone from SAML assertion is not a valid"
-                                + " 10-digit number; cannot create learner user. email=" + email);
-                handleFailure(context, Constants.ERROR_INVALID_PHONE);
-                return;
-            }
-
-            boolean phoneExists = learnerUserExists(Constants.PHONE, phone);
-            logger.info("[SAML-SBI-TEST] learnerUserExists(phone=" + phone + ") = " + phoneExists);
-            if (phoneExists) {
-                logger.error(
-                        "CheckExistingLearnerUserAuthenticator: phone is already registered to another"
-                                + " learner user; aborting create for email=" + email);
-                handleDuplicatePhone(context);
+                        "CheckExistingLearnerUserAuthenticator: phone resolves to an existing learner"
+                                + " (userId=" + phoneUserId + ") but email=" + email + " is not on file for"
+                                + " any learner; likely an IdP-side email change.");
+                handleConflict(context, Constants.ERROR_EMAIL_CHANGED);
                 return;
             }
 
@@ -182,19 +207,6 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         context.success();
     }
 
-    /**
-     * Read the phone number mapped from the SAML assertion (via the "phone" Attribute Importer
-     * mapper on the IdP), stripping formatting characters and any country-code prefix so the value
-     * can be validated as a plain 10-digit national number.
-     */
-    private String extractPhone(BrokeredIdentityContext brokerContext) {
-        String phoneAttr = System.getenv(Constants.SAML_PHONE_ATTRIBUTE);
-        if (StringUtils.isBlank(phoneAttr)) {
-            phoneAttr = Constants.DEFAULT_PHONE_ATTRIBUTE;
-        }
-        return normalizePhone(brokerContext.getUserAttribute(phoneAttr));
-    }
-
     /** Drop spaces, dashes and brackets; then drop a leading +<cc> or 0 trunk prefix. */
     static String normalizePhone(String phone) {
         if (StringUtils.isBlank(phone)) {
@@ -220,17 +232,18 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
     }
 
     /**
-     * Returns true if a learner user already holds this email or phone.
+     * Resolves the learner userId that already holds this email or phone, or {@code null} if none
+     * does.
      *
      * <p>Delegates to the shared {@link UserSearchService#getUserByKey} lookup, which hits {@code
      * /private/user/v1/lookup} - the authoritative {@code user_lookup} uniqueness table that the
-     * create API enforces against, so the two can never disagree.
+     * create API enforces against, so this can never disagree with what a create call would do.
      */
-    private boolean learnerUserExists(String field, String value) {
-        boolean exists = !UserSearchService.getUserByKey(field, value).isEmpty();
-        logger.info("[SAML-SBI-TEST] learnerUserExists() lookup field=" + field + ", value=" + value + ", exists="
-                + exists);
-        return exists;
+    private String lookupUserId(String field, String value) {
+        List<User> users = UserSearchService.getUserByKey(field, value);
+        String userId = users.isEmpty() ? null : users.get(0).getId();
+        logger.info("[SAML-SBI-TEST] lookupUserId() field=" + field + ", value=" + value + ", userId=" + userId);
+        return userId;
     }
 
     /** Call the V5 create API to provision the learner-service user, directly off the broker context. */
@@ -335,13 +348,16 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
     }
 
     /**
-     * A duplicate phone always blocks the login, regardless of {@code
-     * sunbird_saml_fail_on_create_error}: the learner service will never accept the create, so
-     * proceeding would land the user on a portal with no account behind it.
+     * Used when the brokered identity conflicts with existing learner-service data - a duplicate
+     * account, or an email/phone that doesn't match what's on file for the account the other key
+     * resolved to. Always blocks the login regardless of {@code sunbird_saml_fail_on_create_error}:
+     * none of these cases are something a create call could resolve, so proceeding would land the
+     * user on a portal with no (or the wrong) account behind it. Distinct from {@link
+     * #handleFailure}, which covers missing/invalid input and internal/create errors.
      */
-    private void handleDuplicatePhone(AuthenticationFlowContext context) {
-        Response errorPage =
-                context.form().setError(Constants.ERROR_PHONE_ALREADY_REGISTERED).createErrorPage(Response.Status.BAD_REQUEST);
+    private void handleConflict(AuthenticationFlowContext context, String message) {
+        logger.info("[SAML-SBI-TEST] handleConflict() invoked, message=" + message);
+        Response errorPage = context.form().setError(message).createErrorPage(Response.Status.BAD_REQUEST);
         context.failure(AuthenticationFlowError.INVALID_USER, errorPage);
     }
 
