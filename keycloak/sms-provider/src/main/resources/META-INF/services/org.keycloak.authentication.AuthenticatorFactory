@@ -2,4 +2,5 @@ org.sunbird.keycloak.resetcredential.sms.KeycloakSmsAuthenticatorFactory
 org.sunbird.keycloak.login.phone.PhonePasswordFormFactory
 org.sunbird.keycloak.login.PasswordAndOtpAuthenticatorFactory
 org.sunbird.keycloak.resetcredential.chooseuser.ResetCredentialChooseUserAuthenticatorFactory
+org.sunbird.keycloak.saml.CheckExistingLearnerUserAuthenticatorFactory
 org.sunbird.keycloak.lti.LtiMarkerAuthenticatorFactory
