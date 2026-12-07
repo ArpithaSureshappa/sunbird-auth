@@ -29,6 +29,10 @@ public final class LtiConstants {
     public static final String CLAIM_DEPLOYMENT_ID = "https://purl.imsglobal.org/spec/lti/claim/deployment_id";
     public static final String CLAIM_TARGET_LINK_URI = "https://purl.imsglobal.org/spec/lti/claim/target_link_uri";
     public static final String CLAIM_RESOURCE_LINK = "https://purl.imsglobal.org/spec/lti/claim/resource_link";
+    public static final String CLAIM_CONTEXT = "https://purl.imsglobal.org/spec/lti/claim/context";
+    public static final String CONTEXT_TYPE_COURSE_SECTION = "http://purl.imsglobal.org/vocab/lis/v2/course#CourseSection";
+    /** Context claim's label/title aren't sourced from real course data - always this fixed value. */
+    public static final String CONTEXT_DEFAULT_NAME = "iGOT Course";
     public static final String CLAIM_ROLES = "https://purl.imsglobal.org/spec/lti/claim/roles";
     public static final String CLAIM_CUSTOM = "https://purl.imsglobal.org/spec/lti/claim/custom";
     public static final String CLAIM_DEEP_LINKING_SETTINGS = "https://purl.imsglobal.org/spec/lti-dl/claim/deep_linking_settings";
@@ -39,8 +43,7 @@ public final class LtiConstants {
     public static final List<String> ACCEPTED_DEEP_LINKING_TYPES = List.of(
             "link", "file", "html", "ltiResourceLink", "image"
     );
-    public static final String DEEP_LINK_RETURN_URL =
-            "https://portal.dev.karmayogibharat.net/api/ciosIntegration/lti/deeplink/return";
+    public static final String DEEP_LINK_RETURN_URL = "/api/ciosIntegration/lti/deeplink/return";
     public static final String PLACEHOLDER_RESOURCE_LINK_TITLE = "iGOT LTI Resource";
     public static final String CLAIM_AGS_ENDPOINT = "https://purl.imsglobal.org/spec/lti-ags/claim/endpoint";
     public static final List<String> AGS_SCOPES = List.of(
@@ -49,10 +52,11 @@ public final class LtiConstants {
             "https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly",
             "https://purl.imsglobal.org/spec/lti-ags/scope/score"
     );
-    public static final String PLACEHOLDER_LINEITEMS_URL =
-            "https://portal.dev.karmayogibharat.net/api/ciosIntegration/lti/ags/lineitems";
-    public static final String PLACEHOLDER_LINEITEM_URL =
-            "https://portal.dev.karmayogibharat.net/api/ciosIntegration/lti/ags/lineitems/1/lineitem";
+    /** Course launch (AGS lineitem URL) host for this environment. */
+    public static final String HOST = "https://portal.dev.karmayogibharat.net";
+    /** Deep Linking return URL host for this environment - a separate host from {@link #HOST}. */
+    public static final String DEEPLINK_HOST = "https://cbp.dev.karmayogibharat.net";
+    public static final String AGS_LINEITEM_PATH = "/api/ciosIntegration/lti/ags/lineitems/lineitem";
 
     public static final int MAX_SUBJECT_LENGTH_FOR_LTI = 62;
 

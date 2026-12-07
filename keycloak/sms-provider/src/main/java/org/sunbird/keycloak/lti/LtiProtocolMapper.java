@@ -3,6 +3,7 @@ package org.sunbird.keycloak.lti;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URLDecoder;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -64,30 +65,16 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
     protected void setClaim(IDToken token, ProtocolMapperModel mappingModel, UserSessionModel userSession,
                              KeycloakSession keycloakSession, ClientSessionContext clientSessionCtx) {
 
-        String ltiMessageHint = null;
-        String redirectUri = null;
-        String ltiDeploymentId = null;
-        if (clientSessionCtx != null && clientSessionCtx.getClientSession() != null) {
-            ltiMessageHint = clientSessionCtx.getClientSession().getNote(LtiConstants.LTI_MESSAGE_HINT_CLIENT_NOTE);
-            redirectUri = clientSessionCtx.getClientSession().getNote("redirect_uri");
-            ltiDeploymentId = clientSessionCtx.getClientSession().getNote(LtiConstants.LTI_DEPLOYMENT_ID_CLIENT_NOTE);
-        }
-        logger.infov("LtiProtocolMapper: lti_message_hint client-session note = {0}", ltiMessageHint);
+        ClientSessionNotes notes = readClientSessionNotes(clientSessionCtx);
+        logger.infov("LtiProtocolMapper: lti_message_hint client-session note = {0}", notes.ltiMessageHint());
 
-        if (ltiMessageHint == null || ltiMessageHint.isEmpty()) {
+        if (notes.ltiMessageHint() == null || notes.ltiMessageHint().isEmpty()) {
             logger.info("LtiProtocolMapper: lti_message_hint absent; not injecting LTI claims for this token");
             return;
         }
 
-        logger.infov("LtiProtocolMapper: injecting LTI claims for lti_message_hint={0}", ltiMessageHint);
-
-        String originalSubject = token.getSubject();
-        String shortenedSubject = shortenSubjectForLti(originalSubject);
-        if (!shortenedSubject.equals(originalSubject)) {
-            logger.infov("LtiProtocolMapper: sub exceeds {0} chars ({1}); shortening for LTI: {2} -> {3}",
-                    LtiConstants.MAX_SUBJECT_LENGTH_FOR_LTI, originalSubject.length(), originalSubject, shortenedSubject);
-            token.setSubject(shortenedSubject);
-        }
+        logger.infov("LtiProtocolMapper: injecting LTI claims for lti_message_hint={0}", notes.ltiMessageHint());
+        shortenSubjectIfNeeded(token);
 
         // lti_deployment_id never survives the Tool's login-initiation -> Platform /auth
         // redirect (not a standard OIDC Authentication Request parameter, confirmed absent from
@@ -97,21 +84,58 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         //   Deep Linking:    "Deeplink:{partnerCode}"           (plain prefixed string)
         //   Resource link:   JSON with a "partnerCode" key, alongside whatever other
         //                    provider-specific fields the custom claim itself needs.
-        boolean isDeepLinking = ltiMessageHint.startsWith("Deeplink:");
+        boolean isDeepLinking = notes.ltiMessageHint().startsWith("Deeplink:");
+        Map<String, Object> decodedHint = isDeepLinking ? Collections.emptyMap() : tryDecodeJsonCustomClaim(notes.ltiMessageHint());
+        String deploymentId = resolveDeploymentId(isDeepLinking, notes.ltiMessageHint(), decodedHint, notes.ltiDeploymentId());
 
-        Map<String, Object> decodedHint = null;
-        String deploymentId;
+        putCommonClaims(token, deploymentId, notes.redirectUri(), isDeepLinking);
+
         if (isDeepLinking) {
-            deploymentId = ltiMessageHint.substring("Deeplink:".length());
+            putDeepLinkingClaims(token, deploymentId, notes.ltiMessageHint());
         } else {
-            decodedHint = tryDecodeJsonCustomClaim(ltiMessageHint);
-            // Removed from the map (not just read) - partnerCode is this mapper's own
-            // extraction key for the deployment_id claim, not something the Tool's custom-claim
-            // processing needs to see alongside its own fields.
-            Object partnerCodeFromHint = decodedHint != null ? decodedHint.remove("partnerCode") : null;
-            deploymentId = partnerCodeFromHint != null ? String.valueOf(partnerCodeFromHint) : ltiDeploymentId;
+            putResourceLinkClaims(token, decodedHint, deploymentId, notes.ltiMessageHint());
         }
 
+        logger.info("LtiProtocolMapper: LTI claims injected successfully");
+    }
+
+    private record ClientSessionNotes(String ltiMessageHint, String redirectUri, String ltiDeploymentId) {
+    }
+
+    private static ClientSessionNotes readClientSessionNotes(ClientSessionContext clientSessionCtx) {
+        if (clientSessionCtx == null || clientSessionCtx.getClientSession() == null) {
+            return new ClientSessionNotes(null, null, null);
+        }
+        var session = clientSessionCtx.getClientSession();
+        return new ClientSessionNotes(
+                session.getNote(LtiConstants.LTI_MESSAGE_HINT_CLIENT_NOTE),
+                session.getNote("redirect_uri"),
+                session.getNote(LtiConstants.LTI_DEPLOYMENT_ID_CLIENT_NOTE));
+    }
+
+    private static void shortenSubjectIfNeeded(IDToken token) {
+        String originalSubject = token.getSubject();
+        String shortenedSubject = shortenSubjectForLti(originalSubject);
+        if (!shortenedSubject.equals(originalSubject)) {
+            logger.infov("LtiProtocolMapper: sub exceeds {0} chars ({1}); shortening for LTI: {2} -> {3}",
+                    LtiConstants.MAX_SUBJECT_LENGTH_FOR_LTI, originalSubject.length(), originalSubject, shortenedSubject);
+            token.setSubject(shortenedSubject);
+        }
+    }
+
+    private static String resolveDeploymentId(boolean isDeepLinking, String ltiMessageHint,
+                                               Map<String, Object> decodedHint, String ltiDeploymentId) {
+        if (isDeepLinking) {
+            return ltiMessageHint.substring("Deeplink:".length());
+        }
+        // Removed from the map (not just read) - partnerCode is this mapper's own extraction key
+        // for the deployment_id claim, not something the Tool's custom-claim processing needs to
+        // see alongside its own fields.
+        Object partnerCodeFromHint = decodedHint.remove("partnerCode");
+        return partnerCodeFromHint != null ? String.valueOf(partnerCodeFromHint) : ltiDeploymentId;
+    }
+
+    private static void putCommonClaims(IDToken token, String deploymentId, String redirectUri, boolean isDeepLinking) {
         token.getOtherClaims().put(LtiConstants.CLAIM_VERSION, LtiConstants.LTI_VERSION);
         token.getOtherClaims().put(LtiConstants.CLAIM_DEPLOYMENT_ID, deploymentId);
 
@@ -122,36 +146,69 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
 
         String role = isDeepLinking ? LtiConstants.INSTRUCTOR_ROLE : LtiConstants.LEARNER_ROLE;
         token.getOtherClaims().put(LtiConstants.CLAIM_ROLES, Collections.singletonList(role));
+    }
 
-        if (isDeepLinking) {
-            logger.infov("LtiProtocolMapper: lti_message_hint starts with Deeplink:; building LtiDeepLinkingRequest as Instructor, deploymentId={0}", deploymentId);
+    private static void putDeepLinkingClaims(IDToken token, String deploymentId, String ltiMessageHint) {
+        logger.infov("LtiProtocolMapper: lti_message_hint starts with Deeplink:; building LtiDeepLinkingRequest as Instructor, deploymentId={0}", deploymentId);
 
-            token.getOtherClaims().put(LtiConstants.CLAIM_MESSAGE_TYPE, LtiConstants.MESSAGE_TYPE_DEEP_LINKING_REQUEST);
+        token.getOtherClaims().put(LtiConstants.CLAIM_MESSAGE_TYPE, LtiConstants.MESSAGE_TYPE_DEEP_LINKING_REQUEST);
 
-            Map<String, Object> deepLinkingSettings = new LinkedHashMap<>();
-            deepLinkingSettings.put("deep_link_return_url", LtiConstants.DEEP_LINK_RETURN_URL);//igot return url
-            deepLinkingSettings.put("accept_types", LtiConstants.ACCEPTED_DEEP_LINKING_TYPES);//"link", "file", "html",
-            deepLinkingSettings.put("accept_presentation_document_targets", List.of("iframe", "window"));
-            deepLinkingSettings.put("accept_multiple", false);
-            deepLinkingSettings.put("data", ltiMessageHint);
-            token.getOtherClaims().put(LtiConstants.CLAIM_DEEP_LINKING_SETTINGS, deepLinkingSettings);
-        } else {
-            token.getOtherClaims().put(LtiConstants.CLAIM_MESSAGE_TYPE, LtiConstants.MESSAGE_TYPE_RESOURCE_LINK_REQUEST);
-            Map<String, Object> agsEndpoint = new LinkedHashMap<>();
-            agsEndpoint.put("scope", LtiConstants.AGS_SCOPES);
-            agsEndpoint.put("lineitems", LtiConstants.PLACEHOLDER_LINEITEMS_URL);
-            agsEndpoint.put("lineitem", LtiConstants.PLACEHOLDER_LINEITEM_URL);
-            token.getOtherClaims().put(LtiConstants.CLAIM_AGS_ENDPOINT, agsEndpoint);
+        Map<String, Object> deepLinkingSettings = new LinkedHashMap<>();
+        String returnUrl = resolveDeeplinkHost() + LtiConstants.DEEP_LINK_RETURN_URL + "?partnerCode="
+                + URLEncoder.encode(deploymentId, StandardCharsets.UTF_8).replace("+", "%20");
+        deepLinkingSettings.put("deep_link_return_url", returnUrl);//igot return url
+        deepLinkingSettings.put("accept_types", LtiConstants.ACCEPTED_DEEP_LINKING_TYPES);//"link", "file", "html",
+        deepLinkingSettings.put("accept_presentation_document_targets", List.of("iframe", "window"));
+        deepLinkingSettings.put("accept_multiple", true);
+        deepLinkingSettings.put("data", ltiMessageHint);
+        token.getOtherClaims().put(LtiConstants.CLAIM_DEEP_LINKING_SETTINGS, deepLinkingSettings);
+        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
+                buildContextClaim(deploymentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
+    }
 
-            Map<String, Object> resourceLink = new LinkedHashMap<>();
-            resourceLink.put("id", ltiMessageHint);
-            token.getOtherClaims().put(LtiConstants.CLAIM_RESOURCE_LINK, resourceLink);
+    private static Map<String, Object> buildContextClaim(String id, String label, String title) {
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("id", id);
+        context.put("label", label);
+        context.put("title", title);
+        context.put("type", List.of(LtiConstants.CONTEXT_TYPE_COURSE_SECTION));
+        return context;
+    }
 
-            Map<String, Object> custom = decodedHint != null ? decodedHint : Map.of("id", ltiMessageHint);
-            token.getOtherClaims().put(LtiConstants.CLAIM_CUSTOM, custom);
+    private static void putResourceLinkClaims(IDToken token, Map<String, Object> decodedHint, String deploymentId, String ltiMessageHint) {
+        token.getOtherClaims().put(LtiConstants.CLAIM_MESSAGE_TYPE, LtiConstants.MESSAGE_TYPE_RESOURCE_LINK_REQUEST);
+
+        // contentId identifies the specific course/content for the AGS lineitem - carried in
+        // lti_message_hint, same mechanism (added by whichever service builds the launch URL,
+        // e.g. cb_external_enrollment_service). partnerCode is deliberately not passed here - the
+        // Platform looks it up from the content record itself via contentId, rather than
+        // trusting a second, independently-forgeable URL param.
+        Object contentIdFromHint = decodedHint.get("contentId");
+        String contentId = contentIdFromHint != null ? String.valueOf(contentIdFromHint) : "";
+        if (contentIdFromHint == null) {
+            logger.warnv("LtiProtocolMapper: lti_message_hint has no contentId; AGS lineitem claim will be incomplete for deploymentId={0}", deploymentId);
         }
 
-        logger.info("LtiProtocolMapper: LTI claims injected successfully");
+        String lineitemUrl = resolveHost() + LtiConstants.AGS_LINEITEM_PATH
+                + "?contentId=" + URLEncoder.encode(contentId, StandardCharsets.UTF_8);
+
+        Map<String, Object> agsEndpoint = new LinkedHashMap<>();
+        agsEndpoint.put("scope", LtiConstants.AGS_SCOPES);
+        agsEndpoint.put("lineitem", lineitemUrl);
+        token.getOtherClaims().put(LtiConstants.CLAIM_AGS_ENDPOINT, agsEndpoint);
+
+        Map<String, Object> resourceLink = new LinkedHashMap<>();
+        resourceLink.put("id", ltiMessageHint);
+        token.getOtherClaims().put(LtiConstants.CLAIM_RESOURCE_LINK, resourceLink);
+
+        // contentId is iGOT's own stable course identifier (same one used for the AGS lineitem
+        // claim above) - Coursera (the Tool) checks for this claim's presence on launch.
+        // label/title are always a fixed default, not sourced from course data.
+        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
+                buildContextClaim(contentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
+
+        Map<String, Object> custom = decodedHint.isEmpty() ? Map.of("id", ltiMessageHint) : decodedHint;
+        token.getOtherClaims().put(LtiConstants.CLAIM_CUSTOM, custom);
     }
 
     /**
@@ -176,6 +233,33 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         return originalSubject;
     }
 
+    /**
+     * Course launch (AGS lineitem URL) host for this environment - LtiConstants.HOST, distinct
+     * from the Deep Linking return host ({@link #resolveDeeplinkHost()}).
+     */
+    private static String resolveHost() {
+        return resolveHost(LtiConstants.HOST, "LtiConstants.HOST");
+    }
+
+    /** Deep Linking return URL host for this environment - LtiConstants.DEEPLINK_HOST. */
+    private static String resolveDeeplinkHost() {
+        return resolveHost(LtiConstants.DEEPLINK_HOST, "LtiConstants.DEEPLINK_HOST");
+    }
+
+    private static String resolveHost(String host, String constantName) {
+        if (host == null || host.isEmpty()) {
+            logger.warnv("LtiProtocolMapper: {0} not set; URLs built from it will be incomplete", constantName);
+            return "";
+        }
+        logger.infov("LtiProtocolMapper: resolved {0}={1}", constantName, host);
+        return host;
+    }
+
+    /**
+     * Returns an empty (but still mutable - callers {@code .remove()} from it) map rather than
+     * null when decoding fails or the hint isn't a JSON object, so every call site can treat
+     * "nothing decoded" and "decoded to an empty object" the same way.
+     */
     private static Map<String, Object> tryDecodeJsonCustomClaim(String ltiMessageHint) {
         try {
             String decoded = URLDecoder.decode(ltiMessageHint, StandardCharsets.UTF_8);
@@ -187,29 +271,7 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         } catch (Exception e) {
             logger.warnv(e, "LtiProtocolMapper: failed to decode lti_message_hint as JSON: {0}", ltiMessageHint);
         }
-        return null;
-    }
-
-    /**
-     * Plain query-string lookup, no new dependency needed - url is the redirect_uri client
-     * session note (e.g. Adobe's own launch URL with ?exportUuid=...), not something requiring
-     * full URI validation.
-     */
-    private static String extractQueryParam(String url, String paramName) {
-        if (url == null) {
-            return null;
-        }
-        int queryStart = url.indexOf('?');
-        if (queryStart < 0) {
-            return null;
-        }
-        for (String pair : url.substring(queryStart + 1).split("&")) {
-            int eq = pair.indexOf('=');
-            if (eq > 0 && pair.substring(0, eq).equals(paramName)) {
-                return pair.substring(eq + 1);
-            }
-        }
-        return null;
+        return new LinkedHashMap<>();
     }
 
     public static ProtocolMapperModel create(String name, boolean accessToken, boolean idToken, boolean userInfo) {
