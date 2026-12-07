@@ -238,12 +238,12 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
      * from the Deep Linking return host ({@link #resolveDeeplinkHost()}).
      */
     private static String resolveHost() {
-        return resolveHost(LtiConstants.HOST, "LtiConstants.HOST");
+        return resolveHost(System.getenv(LtiConstants.HOST), LtiConstants.HOST);
     }
 
     /** Deep Linking return URL host for this environment - LtiConstants.DEEPLINK_HOST. */
     private static String resolveDeeplinkHost() {
-        return resolveHost(LtiConstants.DEEPLINK_HOST, "LtiConstants.DEEPLINK_HOST");
+        return resolveHost(System.getenv(LtiConstants.DEEPLINK_HOST), LtiConstants.DEEPLINK_HOST);
     }
 
     private static String resolveHost(String host, String constantName) {
