@@ -248,10 +248,10 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
 
     private static String resolveHost(String host, String constantName) {
         if (host == null || host.isEmpty()) {
-            logger.warnv("LtiProtocolMapper: {0} not set; URLs built from it will be incomplete", constantName);
+            logger.info("LtiProtocolMapper: {0} not set; URLs built from it will be incomplete", constantName);
             return "";
         }
-        logger.infov("LtiProtocolMapper: resolved {0}={1}", constantName, host);
+        logger.info("LtiProtocolMapper: resolved {0}={1}", constantName, host);
         return host;
     }
 
