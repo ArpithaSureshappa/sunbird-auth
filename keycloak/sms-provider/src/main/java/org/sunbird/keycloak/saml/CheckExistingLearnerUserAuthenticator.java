@@ -62,7 +62,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             BrokeredIdentityContext brokerContext) {
 
         String email = brokerContext.getEmail();
-        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: brokered email=" + email);
+        logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: brokered email=" + email);
 
         if (StringUtils.isBlank(email)) {
             logger.error(
@@ -75,7 +75,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         email = email.toLowerCase();
 
         String phone = normalizePhone(brokerContext.getUserAttribute(Constants.PHONE));
-        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted phone=" + phone);
+        logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted phone=" + phone);
 
         if (StringUtils.isBlank(phone)) {
             logger.error(
@@ -96,7 +96,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         try {
             String emailUserId = lookupUserId(Constants.EMAIL, email);
             String phoneUserId = lookupUserId(Constants.PHONE, phone);
-            logger.info("[SAML-SBI-TEST] lookup results: emailUserId=" + emailUserId + ", phoneUserId="
+            logger.infov("[SAML-SBI-TEST] lookup results: emailUserId=" + emailUserId + ", phoneUserId="
                     + phoneUserId);
 
             if (emailUserId != null && phoneUserId != null) {
@@ -246,9 +246,29 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         return userId;
     }
 
-    /** Call the V5 SAML/SSO create API to provision the learner-service user, directly off the broker context. */
+    /**
+     * Call the V5 SAML/SSO create API to provision the learner-service user, directly off the broker context.
+     *
+     * <p>Every attribute the IdP sends (whatever mappers exist on its "Add mapper" screen - org, roles, group,
+     * externalDesignation, or anything added in the future) is forwarded generically via {@link
+     * BrokeredIdentityContext#getAttributes()}, keyed by its own SAML attribute name - adding a new mapper on
+     * the IdP is enough on its own; no code change is needed here to pick up a new field. email/phone/firstName/
+     * lastName are re-applied afterward with their validated values, since those need normalisation the raw
+     * attribute doesn't have; {@code org} keeps its custodian-channel fallback; {@code externalId} comes from
+     * {@link BrokeredIdentityContext#getId()} (the SAML NameID), not the attribute map, since it isn't a mapped
+     * attribute at all.
+     */
     private boolean createLearnerUser(BrokeredIdentityContext brokerContext, String email, String phone) {
         Map<String, Object> request = new LinkedHashMap<>();
+
+        brokerContext.getAttributes().forEach((attributeName, values) -> {
+            if (values == null || values.isEmpty()) {
+                return;
+            }
+            Object value = (values.size() == 1 && !Constants.ROLES.equals(attributeName)) ? values.get(0) : values;
+            logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: generically extracted " + attributeName + "=" + value);
+            request.put(attributeName, value);
+        });
 
         request.put(Constants.FIRST_NAME_KEY, buildFirstName(brokerContext));
         String lastName = StringUtils.trimToEmpty(brokerContext.getLastName());
@@ -261,34 +281,16 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         request.put(Constants.PHONE_VERIFIED, true);
 
         // org from the assertion; falls back to the iGOT custodian org when the IdP doesn't send one.
-        String org = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.ORG));
-        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted org=" + org);
-        String resolvedOrg = StringUtils.isNotBlank(org) ? org : config(Constants.CUSTODIAN_CHANNEL, Constants.DEFAULT_CUSTODIAN_CHANNEL);
-        if (StringUtils.isNotBlank(resolvedOrg)) {
-            request.put(Constants.ORG, resolvedOrg);
-        } else {
-            logger.warn(
-                    "CheckExistingLearnerUserAuthenticator: " + Constants.CUSTODIAN_CHANNEL
-                            + " is not set, so no org can be sent; the learner service will fall"
-                            + " back to its own custodian org. email=" + email);
-        }
-
-        String role = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.ROLES));
-        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted role=" + role);
-        if (StringUtils.isNotBlank(role)) {
-            request.put(Constants.ROLES, Collections.singletonList(role));
-        }
-
-        String group = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.GROUP));
-        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted group=" + group);
-        if (StringUtils.isNotBlank(group)) {
-            request.put(Constants.GROUP, group);
-        }
-
-        String externalDesignation = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.EXTERNAL_DESIGNATION));
-        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted externalDesignation=" + externalDesignation);
-        if (StringUtils.isNotBlank(externalDesignation)) {
-            request.put(Constants.EXTERNAL_DESIGNATION, externalDesignation);
+        if (!request.containsKey(Constants.ORG) || StringUtils.isBlank(stringValue(request.get(Constants.ORG)))) {
+            String custodianChannel = config(Constants.CUSTODIAN_CHANNEL, Constants.DEFAULT_CUSTODIAN_CHANNEL);
+            if (StringUtils.isNotBlank(custodianChannel)) {
+                request.put(Constants.ORG, custodianChannel);
+            } else {
+                logger.warn(
+                        "CheckExistingLearnerUserAuthenticator: " + Constants.CUSTODIAN_CHANNEL
+                                + " is not set, so no org can be sent; the learner service will fall"
+                                + " back to its own custodian org. email=" + email);
+            }
         }
 
         // The brokered identity's own id is the external IdP's unique identifier for this user (the
