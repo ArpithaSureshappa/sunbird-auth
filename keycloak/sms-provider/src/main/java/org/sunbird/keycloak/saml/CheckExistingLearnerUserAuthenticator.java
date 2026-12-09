@@ -269,7 +269,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: generically extracted " + attributeName + "=" + value);
             request.put(attributeName, value);
         });
-
+        logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: generic request map=" + request);
         request.put(Constants.FIRST_NAME_KEY, buildFirstName(brokerContext));
         String lastName = StringUtils.trimToEmpty(brokerContext.getLastName());
         if (StringUtils.isNotBlank(lastName)) {
