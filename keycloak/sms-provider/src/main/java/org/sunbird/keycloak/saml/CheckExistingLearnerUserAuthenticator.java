@@ -62,10 +62,10 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             BrokeredIdentityContext brokerContext) {
 
         String email = brokerContext.getEmail();
-        logger.infovv("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: brokered email=" + email);
+        logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: brokered email=" + email);
 
         if (StringUtils.isBlank(email)) {
-            logger.infov(
+            logger.error(
                     "CheckExistingLearnerUserAuthenticator: SAML assertion has no email; cannot resolve or"
                             + " create a learner user.");
             handleFailure(context, Constants.ERROR_MISSING_EMAIL);
@@ -75,10 +75,10 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         email = email.toLowerCase();
 
         String phone = normalizePhone(brokerContext.getUserAttribute(Constants.PHONE));
-        logger.infovv("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted phone=" + phone);
+        logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted phone=" + phone);
 
         if (StringUtils.isBlank(phone)) {
-            logger.infov(
+            logger.error(
                     "CheckExistingLearnerUserAuthenticator: brokered identity has no phone attribute;"
                             + " cannot resolve or create a learner user. email=" + email);
             handleFailure(context, Constants.ERROR_MISSING_PHONE);
@@ -86,7 +86,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         }
 
         if (!isValidPhone(phone)) {
-            logger.infov(
+            logger.error(
                     "CheckExistingLearnerUserAuthenticator: phone from SAML assertion is not a valid"
                             + " 10-digit number; cannot resolve or create a learner user. email=" + email);
             handleFailure(context, Constants.ERROR_INVALID_PHONE);
@@ -96,14 +96,14 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         try {
             String emailUserId = lookupUserId(Constants.EMAIL, email);
             String phoneUserId = lookupUserId(Constants.PHONE, phone);
-            logger.infovv("[SAML-SBI-TEST] lookup results: emailUserId=" + emailUserId + ", phoneUserId="
+            logger.infov("[SAML-SBI-TEST] lookup results: emailUserId=" + emailUserId + ", phoneUserId="
                     + phoneUserId);
 
             if (emailUserId != null && phoneUserId != null) {
                 if (emailUserId.equals(phoneUserId)) {
                     setUserToFederatedLearner(context, email);
                 } else {
-                    logger.infov(
+                    logger.error(
                             "CheckExistingLearnerUserAuthenticator: email and phone resolve to different"
                                     + " learner accounts (emailUserId=" + emailUserId + ", phoneUserId="
                                     + phoneUserId + "); aborting for email=" + email);
@@ -117,7 +117,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
                 // the IdP most likely sent an updated phone number for that account.
                 // TODO: once a learner-service update API is wired in here, update the phone on
                 // emailUserId instead of failing.
-                logger.infov(
+                logger.error(
                         "CheckExistingLearnerUserAuthenticator: email resolves to an existing learner"
                                 + " (userId=" + emailUserId + ") but phone=" + phone + " is not on file for"
                                 + " any learner; likely an IdP-side phone change. email=" + email);
@@ -130,7 +130,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
                 // the IdP most likely sent an updated email for that account.
                 // TODO: once a learner-service update API is wired in here, update the email on
                 // phoneUserId instead of failing.
-                logger.infov(
+                logger.error(
                         "CheckExistingLearnerUserAuthenticator: phone resolves to an existing learner"
                                 + " (userId=" + phoneUserId + ") but email=" + email + " is not on file for"
                                 + " any learner; likely an IdP-side email change.");
@@ -143,12 +143,12 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             if (created) {
                 setUserToFederatedLearner(context, email);
             } else {
-                logger.infov("CheckExistingLearnerUserAuthenticator: learner user creation failed for email="
+                logger.error("CheckExistingLearnerUserAuthenticator: learner user creation failed for email="
                         + email);
                 handleFailure(context, "Failed to create learner-service user.");
             }
         } catch (Exception ex) {
-            logger.infov(
+            logger.error(
                     "CheckExistingLearnerUserAuthenticator: exception while resolving/provisioning learner"
                             + " user for email=" + email,
                     ex);
@@ -353,7 +353,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         try {
             return MAPPER.writeValueAsString(body);
         } catch (Exception ex) {
-            logger.infov("CheckExistingLearnerUserAuthenticator: failed to serialize request body.", ex);
+            logger.error("CheckExistingLearnerUserAuthenticator: failed to serialize request body.", ex);
             return "{}";
         }
     }
