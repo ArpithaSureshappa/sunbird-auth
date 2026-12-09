@@ -246,7 +246,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         return userId;
     }
 
-    /** Call the V5 create API to provision the learner-service user, directly off the broker context. */
+    /** Call the V5 SAML/SSO create API to provision the learner-service user, directly off the broker context. */
     private boolean createLearnerUser(BrokeredIdentityContext brokerContext, String email, String phone) {
         Map<String, Object> request = new LinkedHashMap<>();
 
@@ -255,22 +255,49 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         if (StringUtils.isNotBlank(lastName)) {
             request.put(Constants.LAST_NAME_KEY, lastName);
         }
-
-        // All first-broker-login users are provisioned into the iGOT custodian org, so the channel
-        // is the custodian channel rather than anything carried in the assertion.
-        String channel = config(Constants.CUSTODIAN_CHANNEL, Constants.DEFAULT_CUSTODIAN_CHANNEL);
-        if (StringUtils.isNotBlank(channel)) {
-            request.put(Constants.CHANNEL, channel);
-        } else {
-            logger.warn(
-                    "CheckExistingLearnerUserAuthenticator: " + Constants.CUSTODIAN_CHANNEL
-                            + " is not set, so no channel can be sent; the learner service will fall"
-                            + " back to its own custodian org. email=" + email);
-        }
         request.put(Constants.EMAIL, email);
         request.put(Constants.EMAIL_VERIFIED, true);
         request.put(Constants.PHONE, phone);
         request.put(Constants.PHONE_VERIFIED, true);
+
+        // org from the assertion; falls back to the iGOT custodian org when the IdP doesn't send one.
+        String org = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.ORG));
+        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted org=" + org);
+        String resolvedOrg = StringUtils.isNotBlank(org) ? org : config(Constants.CUSTODIAN_CHANNEL, Constants.DEFAULT_CUSTODIAN_CHANNEL);
+        if (StringUtils.isNotBlank(resolvedOrg)) {
+            request.put(Constants.ORG, resolvedOrg);
+        } else {
+            logger.warn(
+                    "CheckExistingLearnerUserAuthenticator: " + Constants.CUSTODIAN_CHANNEL
+                            + " is not set, so no org can be sent; the learner service will fall"
+                            + " back to its own custodian org. email=" + email);
+        }
+
+        String role = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.ROLES));
+        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted role=" + role);
+        if (StringUtils.isNotBlank(role)) {
+            request.put(Constants.ROLES, Collections.singletonList(role));
+        }
+
+        String group = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.GROUP));
+        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted group=" + group);
+        if (StringUtils.isNotBlank(group)) {
+            request.put(Constants.GROUP, group);
+        }
+
+        String externalDesignation = StringUtils.trimToEmpty(brokerContext.getUserAttribute(Constants.EXTERNAL_DESIGNATION));
+        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted externalDesignation=" + externalDesignation);
+        if (StringUtils.isNotBlank(externalDesignation)) {
+            request.put(Constants.EXTERNAL_DESIGNATION, externalDesignation);
+        }
+
+        // The brokered identity's own id is the external IdP's unique identifier for this user (the
+        // SAML NameID) - Keycloak already captures this natively, no custom attribute mapping needed.
+        String externalId = StringUtils.trimToEmpty(brokerContext.getId());
+        logger.info("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted externalId=" + externalId);
+        if (StringUtils.isNotBlank(externalId)) {
+            request.put(Constants.EXTERNALID, externalId);
+        }
 
         Map<String, Object> body = new HashMap<>();
         body.put(Constants.REQUEST, request);
