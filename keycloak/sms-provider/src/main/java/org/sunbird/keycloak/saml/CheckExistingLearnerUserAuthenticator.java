@@ -94,8 +94,10 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         }
 
         try {
-            String emailUserId = lookupUserId(Constants.EMAIL, email);
-            String phoneUserId = lookupUserId(Constants.PHONE, phone);
+            User emailUser = lookupUser(Constants.EMAIL, email);
+            User phoneUser = lookupUser(Constants.PHONE, phone);
+            String emailUserId = emailUser == null ? null : emailUser.getId();
+            String phoneUserId = phoneUser == null ? null : phoneUser.getId();
             logger.infov("[SAML-SBI-TEST] lookup results: emailUserId=" + emailUserId + ", phoneUserId="
                     + phoneUserId);
 
@@ -114,27 +116,25 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
 
             if (emailUserId != null) {
                 // Email resolves to an existing learner, but this phone isn't on file for anyone -
-                // the IdP most likely sent an updated phone number for that account.
-                // TODO: once a learner-service update API is wired in here, update the phone on
-                // emailUserId instead of failing.
-                logger.error(
+                // the IdP most likely sent an updated phone number for that account. Self-heal by
+                // updating the phone on file for emailUserId instead of blocking the login.
+                logger.infov(
                         "CheckExistingLearnerUserAuthenticator: email resolves to an existing learner"
                                 + " (userId=" + emailUserId + ") but phone=" + phone + " is not on file for"
-                                + " any learner; likely an IdP-side phone change. email=" + email);
-                handleConflict(context, Constants.ERROR_PHONE_CHANGED);
+                                + " any learner; likely an IdP-side phone change, updating. email=" + email);
+                updateAndSignIn(context, emailUser, email, phone, Constants.ERROR_PHONE_CHANGED);
                 return;
             }
 
             if (phoneUserId != null) {
                 // Phone resolves to an existing learner, but this email isn't on file for anyone -
-                // the IdP most likely sent an updated email for that account.
-                // TODO: once a learner-service update API is wired in here, update the email on
-                // phoneUserId instead of failing.
-                logger.error(
+                // the IdP most likely sent an updated email for that account. Self-heal by updating
+                // the email on file for phoneUserId instead of blocking the login.
+                logger.infov(
                         "CheckExistingLearnerUserAuthenticator: phone resolves to an existing learner"
                                 + " (userId=" + phoneUserId + ") but email=" + email + " is not on file for"
-                                + " any learner; likely an IdP-side email change.");
-                handleConflict(context, Constants.ERROR_EMAIL_CHANGED);
+                                + " any learner; likely an IdP-side email change, updating.");
+                updateAndSignIn(context, phoneUser, email, phone, Constants.ERROR_EMAIL_CHANGED);
                 return;
             }
 
@@ -232,18 +232,40 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
     }
 
     /**
-     * Resolves the learner userId that already holds this email or phone, or {@code null} if none
+     * Resolves the learner user that already holds this email or phone, or {@code null} if none
      * does.
      *
      * <p>Delegates to the shared {@link UserSearchService#getUserByKey} lookup, which hits {@code
      * /private/user/v1/lookup} - the authoritative {@code user_lookup} uniqueness table that the
      * create API enforces against, so this can never disagree with what a create call would do.
      */
-    private String lookupUserId(String field, String value) {
+    private User lookupUser(String field, String value) {
         List<User> users = UserSearchService.getUserByKey(field, value);
-        String userId = users.isEmpty() ? null : users.get(0).getId();
-        logger.infov("[SAML-SBI-TEST] lookupUserId() field=" + field + ", value=" + value + ", userId=" + userId);
-        return userId;
+        User user = users.isEmpty() ? null : users.get(0);
+        logger.infov("[SAML-SBI-TEST] lookupUser() field=" + field + ", value=" + value + ", userId="
+                + (user == null ? null : user.getId()));
+        return user;
+    }
+
+    /**
+     * Brings an existing learner's email/phone in line with what the IdP just sent, then signs the
+     * user in as that (now up to date) federated learner. Used for the two single-key-mismatch cases
+     * in {@link #authenticateImpl} - an existing account found by email but with a stale phone, or
+     * found by phone but with a stale email - where blocking the login would just repeat this same
+     * failure on every subsequent login instead of ever recovering.
+     */
+    private void updateAndSignIn(
+            AuthenticationFlowContext context, User existingUser, String email, String phone, String failureMessage) {
+        boolean updated = updateLearnerUser(existingUser, email, phone);
+        logger.infov("[SAML-SBI-TEST] updateAndSignIn() updateLearnerUser() returned = " + updated);
+        if (updated) {
+            setUserToFederatedLearner(context, email);
+        } else {
+            logger.error(
+                    "CheckExistingLearnerUserAuthenticator: failed to update learner-service user (userId="
+                            + existingUser.getId() + ") to match the identity provider. email=" + email);
+            handleFailure(context, failureMessage);
+        }
     }
 
     /**
@@ -251,12 +273,13 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
      *
      * <p>Every attribute the IdP sends (whatever mappers exist on its "Add mapper" screen - org, roles, group,
      * externalDesignation, or anything added in the future) is forwarded generically via {@link
-     * BrokeredIdentityContext#getAttributes()}, keyed by its own SAML attribute name - adding a new mapper on
-     * the IdP is enough on its own; no code change is needed here to pick up a new field. email/phone/firstName/
-     * lastName are re-applied afterward with their validated values, since those need normalisation the raw
-     * attribute doesn't have; {@code org} keeps its custodian-channel fallback; {@code externalId} comes from
-     * {@link BrokeredIdentityContext#getId()} (the SAML NameID), not the attribute map, since it isn't a mapped
-     * attribute at all.
+     * BrokeredIdentityContext#getAttributes()}, keyed by its <em>mapped</em> user-attribute name (e.g. a mapper
+     * whose "User Attribute Name" is {@code externalId} shows up under that key, not its raw SAML attribute
+     * name) - adding a new mapper on the IdP is enough on its own; no code change is needed here to pick up a
+     * new field. email/phone/firstName/lastName are re-applied afterward with their validated values, since
+     * those need normalisation the raw attribute doesn't have; {@code org} and {@code externalId} both keep a
+     * fallback (custodian-channel org, and the SAML NameID respectively) used only when the IdP has no mapper
+     * supplying that field directly - a mapper's value always wins over the fallback.
      */
     private boolean createLearnerUser(BrokeredIdentityContext brokerContext, String email, String phone) {
         Map<String, Object> request = new LinkedHashMap<>();
@@ -293,12 +316,13 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             }
         }
 
-        // The brokered identity's own id is the external IdP's unique identifier for this user (the
-        // SAML NameID) - Keycloak already captures this natively, no custom attribute mapping needed.
-        String externalId = StringUtils.trimToEmpty(brokerContext.getId());
-        logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: extracted externalId=" + externalId);
-        if (StringUtils.isNotBlank(externalId)) {
-            request.put(Constants.EXTERNALID, externalId);
+        if (!request.containsKey(Constants.EXTERNALID) || StringUtils.isBlank(stringValue(request.get(Constants.EXTERNALID)))) {
+            String externalId = StringUtils.trimToEmpty(brokerContext.getId());
+            logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: no externalId mapper; falling back to"
+                    + " NameID, extracted externalId=" + externalId);
+            if (StringUtils.isNotBlank(externalId)) {
+                request.put(Constants.EXTERNALID, externalId);
+            }
         }
 
         Map<String, Object> body = new HashMap<>();
@@ -307,20 +331,72 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
         logger.infov("CheckExistingLearnerUserAuthenticator: sending create request to " + url + ", body=" + body);
         String response = HttpClientUtil.post(url, writeJson(body), buildHeaders());
         logger.infov("[SAML-SBI-TEST] createLearnerUser() raw response = " + response);
+        return parseSuccess(response, "createLearnerUser()");
+    }
+
+    /**
+     * Calls the learner-service update API to bring an existing user's phone/email in line with what
+     * the IdP just sent - the self-heal path for the "email matches but phone is stale" / "phone
+     * matches but email is stale" cases in {@link #authenticateImpl}. Only the two sync fields
+     * (personalDetails.mobile/primaryEmail) are touched here; everything else about the existing
+     * account is left as is.
+     *
+     * <p>{@code x-authenticated-user-orgid} is required by the update API; it's set from the
+     * existing user's own org (as returned by the same lookup that found them), falling back to the
+     * iGOT custodian org the same way {@link #createLearnerUser} does if that's blank.
+     */
+    private boolean updateLearnerUser(User existingUser, String email, String phone) {
+        Map<String, Object> personalDetails = new LinkedHashMap<>();
+        personalDetails.put(Constants.MOBILE, phone);
+        personalDetails.put(Constants.PRIMARY_EMAIL, email);
+
+        Map<String, Object> profileDetails = new LinkedHashMap<>();
+        profileDetails.put(Constants.PERSONAL_DETAILS, personalDetails);
+
+        Map<String, Object> request = new LinkedHashMap<>();
+        request.put(Constants.USER_ID, existingUser.getId());
+        request.put(Constants.PROFILE_DETAILS, profileDetails);
+
+        Map<String, Object> body = new HashMap<>();
+        body.put(Constants.REQUEST, request);
+
+        Map<String, String> headers = buildHeaders();
+        String org = StringUtils.isNotBlank(existingUser.getOrg())
+                ? existingUser.getOrg()
+                : config(Constants.CUSTODIAN_CHANNEL, Constants.DEFAULT_CUSTODIAN_CHANNEL);
+        if (StringUtils.isNotBlank(org)) {
+            headers.put(Constants.X_AUTHENTICATED_USER_ORGID, org);
+        } else {
+            logger.warn(
+                    "CheckExistingLearnerUserAuthenticator: no org available (existing user and "
+                            + Constants.CUSTODIAN_CHANNEL + " both blank) for update of userId="
+                            + existingUser.getId() + "; sending update without "
+                            + Constants.X_AUTHENTICATED_USER_ORGID + ".");
+        }
+
+        String url = System.getenv(Constants.SUNBIRD_USER_SERVICE_BASE_URL) + Constants.UPDATE_USER_URI;
+        logger.infov("CheckExistingLearnerUserAuthenticator: sending update request to " + url + ", body=" + body);
+        String response = HttpClientUtil.patch(url, writeJson(body), headers);
+        logger.infov("[SAML-SBI-TEST] updateLearnerUser() raw response = " + response);
+        return parseSuccess(response, "updateLearnerUser()");
+    }
+
+    /** Shared success parsing for the create/update learner-service responses (same response shape). */
+    private boolean parseSuccess(String response, String callerLabel) {
         if (StringUtils.isBlank(response)) {
             return false;
         }
-
         try {
             Map<String, Object> json = MAPPER.readValue(response, new TypeReference<Map<String, Object>>() {});
             String status = stringValue(asMap(json.get(Constants.PARAMS)).get(Constants.STATUS));
             String responseCode = stringValue(json.get(Constants.RESPONSE_CODE));
             boolean success = Constants.SUCCESS.equalsIgnoreCase(status) || Constants.OK.equalsIgnoreCase(responseCode);
-            logger.infov("[SAML-SBI-TEST] createLearnerUser() parsed status=" + status + ", responseCode="
+            logger.infov("[SAML-SBI-TEST] " + callerLabel + " parsed status=" + status + ", responseCode="
                     + responseCode + ", success=" + success);
             return success;
         } catch (Exception ex) {
-            logger.warn("CheckExistingLearnerUserAuthenticator: unable to parse create response: " + response, ex);
+            logger.warn("CheckExistingLearnerUserAuthenticator: unable to parse " + callerLabel + " response: "
+                    + response, ex);
             return false;
         }
     }
