@@ -190,7 +190,8 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         }
 
         String lineitemUrl = resolveHost() + LtiConstants.AGS_LINEITEM_PATH
-                + "?contentId=" + URLEncoder.encode(contentId, StandardCharsets.UTF_8);
+                + "?externalId=" + URLEncoder.encode(externalId, StandardCharsets.UTF_8)
+                + "&partnerCode=" + URLEncoder.encode(deploymentId != null ? deploymentId : "", StandardCharsets.UTF_8);
 
         Map<String, Object> agsEndpoint = new LinkedHashMap<>();
         agsEndpoint.put("scope", LtiConstants.AGS_SCOPES);
@@ -204,10 +205,10 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         // contentId is iGOT's own stable course identifier (same one used for the AGS lineitem
         // claim above) - Coursera (the Tool) checks for this claim's presence on launch.
         // label/title are always a fixed default, not sourced from course data.
-        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
-                buildContextClaim(contentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
+//        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
+//                buildContextClaim(contentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
 
-        Map<String, Object> custom = decodedHint.isEmpty() ? Map.of("id", ltiMessageHint) : decodedHint;
+        Map<String, Object> custom = decodedHint != null ? decodedHint : Map.of("id", ltiMessageHint);
         token.getOtherClaims().put(LtiConstants.CLAIM_CUSTOM, custom);
     }
 
