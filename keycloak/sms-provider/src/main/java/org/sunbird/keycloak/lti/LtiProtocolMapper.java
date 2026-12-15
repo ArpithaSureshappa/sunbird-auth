@@ -212,8 +212,8 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         // contentId is iGOT's own stable course identifier (same one used for the AGS lineitem
         // claim above) - Coursera (the Tool) checks for this claim's presence on launch.
         // label/title are always a fixed default, not sourced from course data.
-        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
-                buildContextClaim(contentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
+//        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
+//                buildContextClaim(contentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
 
         Map<String, Object> custom = decodedHint.isEmpty() ? Map.of("id", ltiMessageHint) : decodedHint;
         token.getOtherClaims().put(LtiConstants.CLAIM_CUSTOM, custom);
