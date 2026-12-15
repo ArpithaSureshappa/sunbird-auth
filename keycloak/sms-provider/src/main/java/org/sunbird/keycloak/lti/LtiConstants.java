@@ -57,7 +57,10 @@ public final class LtiConstants {
     /** Deep Linking return URL host for this environment - a separate host from {@link #HOST}. */
     public static final String DEEPLINK_HOST = "cbp_portal_host";
     public static final String AGS_LINEITEM_PATH = "/api/ciosIntegration/lti/ags/lineitems";
-    public static final String AGS_LINEITEMS_PATH = "https://portal.dev.karmayogibharat.net/api/ciosIntegration/lti/ags/lineitems";
+    public static final String AGS_LINEITEMS_PATH = "/api/ciosIntegration/lti/ags/lineitems/";
+    public static final String AGS_SCORES_PATH = "/api/ciosIntegration/lti/ags/lineitems/lineitem";
+    /** The only Tool that follows the spec-shaped per-contentId lineitem URL - every other Tool (Coursera) gets the fixed-URL/query-param form instead. */
+    public static final String ADOBE_CLIENT_ID = "adobe-lti-ags";
 
     public static final int MAX_SUBJECT_LENGTH_FOR_LTI = 62;
 

@@ -93,24 +93,25 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         if (isDeepLinking) {
             putDeepLinkingClaims(token, deploymentId, notes.ltiMessageHint());
         } else {
-            putResourceLinkClaims(token, decodedHint, deploymentId, notes.ltiMessageHint());
+            putResourceLinkClaims(token, decodedHint, deploymentId, notes.ltiMessageHint(), notes.clientId());
         }
 
         logger.info("LtiProtocolMapper: LTI claims injected successfully");
     }
 
-    private record ClientSessionNotes(String ltiMessageHint, String redirectUri, String ltiDeploymentId) {
+    private record ClientSessionNotes(String ltiMessageHint, String redirectUri, String ltiDeploymentId, String clientId) {
     }
 
     private static ClientSessionNotes readClientSessionNotes(ClientSessionContext clientSessionCtx) {
         if (clientSessionCtx == null || clientSessionCtx.getClientSession() == null) {
-            return new ClientSessionNotes(null, null, null);
+            return new ClientSessionNotes(null, null, null, null);
         }
         var session = clientSessionCtx.getClientSession();
         return new ClientSessionNotes(
                 session.getNote(LtiConstants.LTI_MESSAGE_HINT_CLIENT_NOTE),
                 session.getNote("redirect_uri"),
-                session.getNote(LtiConstants.LTI_DEPLOYMENT_ID_CLIENT_NOTE));
+                session.getNote(LtiConstants.LTI_DEPLOYMENT_ID_CLIENT_NOTE),
+                session.getClient().getClientId());
     }
 
     private static void shortenSubjectIfNeeded(IDToken token) {
@@ -175,7 +176,7 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         return context;
     }
 
-    private static void putResourceLinkClaims(IDToken token, Map<String, Object> decodedHint, String deploymentId, String ltiMessageHint) {
+    private static void putResourceLinkClaims(IDToken token, Map<String, Object> decodedHint, String deploymentId, String ltiMessageHint, String clientId) {
         token.getOtherClaims().put(LtiConstants.CLAIM_MESSAGE_TYPE, LtiConstants.MESSAGE_TYPE_RESOURCE_LINK_REQUEST);
 
         // contentId identifies the specific course/content for the AGS lineitem - carried in
@@ -189,13 +190,19 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
             logger.warnv("LtiProtocolMapper: lti_message_hint has no contentId; AGS lineitem claim will be incomplete for deploymentId={0}", deploymentId);
         }
 
-        String lineitemUrl = resolveHost() + LtiConstants.AGS_LINEITEM_PATH
-                + "/" + URLEncoder.encode(contentId, StandardCharsets.UTF_8) + "/lineitem";
+        // Both Tools append /scores themselves to whatever "lineitem" URL they're given - Adobe
+        // gets the spec-shaped per-contentId path (.../lineitems/{contentId}/lineitem), Coursera
+        // gets the fixed path with contentId as a query param instead (.../lineitems/lineitem).
+        String lineitemUrl = LtiConstants.ADOBE_CLIENT_ID.equals(clientId)
+                ? resolveHost() + LtiConstants.AGS_LINEITEM_PATH
+                        + "/" + URLEncoder.encode(contentId, StandardCharsets.UTF_8) + "/lineitem"
+                : resolveHost() + LtiConstants.AGS_SCORES_PATH
+                        + "?contentId=" + URLEncoder.encode(contentId, StandardCharsets.UTF_8);
 
         Map<String, Object> agsEndpoint = new LinkedHashMap<>();
         agsEndpoint.put("scope", LtiConstants.AGS_SCOPES);
         agsEndpoint.put("lineitem", lineitemUrl);
-        agsEndpoint.put("lineitems", LtiConstants.AGS_LINEITEMS_PATH);
+        agsEndpoint.put("lineitems", resolveHost() + LtiConstants.AGS_LINEITEMS_PATH);
         token.getOtherClaims().put(LtiConstants.CLAIM_AGS_ENDPOINT, agsEndpoint);
 
         Map<String, Object> resourceLink = new LinkedHashMap<>();
