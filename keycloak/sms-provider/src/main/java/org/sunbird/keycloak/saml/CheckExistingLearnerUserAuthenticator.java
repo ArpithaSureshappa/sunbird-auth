@@ -320,12 +320,12 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
             }
         }
 
-        if (!request.containsKey(Constants.EXTERNALID) || StringUtils.isBlank(stringValue(request.get(Constants.EXTERNALID)))) {
+        if (!request.containsKey(Constants.EXTERNALSYSTEMID) || StringUtils.isBlank(stringValue(request.get(Constants.EXTERNALSYSTEMID)))) {
             String externalId = StringUtils.trimToEmpty(brokerContext.getId());
             logger.infov("[SAML-SBI-TEST] CheckExistingLearnerUserAuthenticator: no externalId mapper; falling back to"
                     + " NameID, extracted externalId=" + externalId);
             if (StringUtils.isNotBlank(externalId)) {
-                request.put(Constants.EXTERNALID, externalId);
+                request.put(Constants.EXTERNALSYSTEMID, externalId);
             }
         }
 

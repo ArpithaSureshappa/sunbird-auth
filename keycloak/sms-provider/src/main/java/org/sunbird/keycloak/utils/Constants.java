@@ -171,4 +171,5 @@ public class Constants {
 	public static final String FIRST_NAME_KEY = "firstName";
 	public static final String LAST_NAME_KEY = "lastName";
 	public static final String CHANNEL = "channel";
+	public static final String EXTERNALSYSTEMID = "externalSystemId";
 }
