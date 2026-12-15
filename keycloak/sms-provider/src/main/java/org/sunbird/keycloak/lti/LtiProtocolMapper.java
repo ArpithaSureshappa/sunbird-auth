@@ -183,10 +183,16 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         // e.g. cb_external_enrollment_service). partnerCode is deliberately not passed here - the
         // Platform looks it up from the content record itself via contentId, rather than
         // trusting a second, independently-forgeable URL param.
-        Object contentIdFromHint = decodedHint.get("contentId");
-        String contentId = contentIdFromHint != null ? String.valueOf(contentIdFromHint) : "";
-        if (contentIdFromHint == null) {
-            logger.warnv("LtiProtocolMapper: lti_message_hint has no contentId; AGS lineitem claim will be incomplete for deploymentId={0}", deploymentId);
+//        Object contentIdFromHint = decodedHint.get("contentId");
+//        String contentId = contentIdFromHint != null ? String.valueOf(contentIdFromHint) : "";
+//        if (contentIdFromHint == null) {
+//            logger.warnv("LtiProtocolMapper: lti_message_hint has no contentId; AGS lineitem claim will be incomplete for deploymentId={0}", deploymentId);
+//        }
+
+        Object externalIdFromHint = decodedHint != null ? decodedHint.get("externalId") : null;
+        String externalId = externalIdFromHint != null ? String.valueOf(externalIdFromHint) : "";
+        if (externalIdFromHint == null) {
+            logger.warnv("LtiProtocolMapper: lti_message_hint has no externalId; AGS lineitem claim will be incomplete for deploymentId={0}", deploymentId);
         }
 
         String lineitemUrl = resolveHost() + LtiConstants.AGS_LINEITEM_PATH
