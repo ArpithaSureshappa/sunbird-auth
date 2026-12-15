@@ -122,9 +122,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
                         "CheckExistingLearnerUserAuthenticator: email resolves to an existing learner"
                                 + " (userId=" + emailUserId + ") but phone=" + phone + " is not on file for"
                                 + " any learner; likely an IdP-side phone change. email=" + email);
-                handleConflict(context, Constants.ERROR_PHONE_CHANGED);
-                            //    + " any learner; likely an IdP-side phone change, updating. email=" + email);
-               // updateAndSignIn(context, emailUser, email, phone, Constants.ERROR_PHONE_CHANGED);
+                updateAndSignIn(context, emailUser, email, phone, Constants.ERROR_PHONE_CHANGED);
                 return;
             }
 
@@ -136,9 +134,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
                         "CheckExistingLearnerUserAuthenticator: phone resolves to an existing learner"
                                 + " (userId=" + phoneUserId + ") but email=" + email + " is not on file for"
                                 + " any learner; likely an IdP-side email change.");
-                handleConflict(context, Constants.ERROR_EMAIL_CHANGED);
-                            //    + " any learner; likely an IdP-side email change, updating.");
-              //  updateAndSignIn(context, phoneUser, email, phone, Constants.ERROR_EMAIL_CHANGED);
+                updateAndSignIn(context, phoneUser, email, phone, Constants.ERROR_EMAIL_CHANGED);
                 return;
             }
 
@@ -359,6 +355,8 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
 
         Map<String, Object> request = new LinkedHashMap<>();
         request.put(Constants.USER_ID, existingUser.getId());
+        request.put(Constants.EMAIL, email);
+        request.put(Constants.PHONE, phone);
         request.put(Constants.PROFILE_DETAILS, profileDetails);
 
         Map<String, Object> body = new HashMap<>();

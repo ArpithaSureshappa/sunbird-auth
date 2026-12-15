@@ -133,8 +133,11 @@ public class Constants {
 	public static final String MOBILE = "mobile";
 	public static final String CREATE_USER_URI = "/v5/cb/user/sso/create";
 	public static final String UPDATE_USER_URI = "/private/user/v1/update";
+	public static final String READ_USER_URI = "/private/user/v1/read/";
 	public static final String USER_ID = "userId";
 	public static final String X_AUTHENTICATED_USER_ORGID = "x-authenticated-user-orgid";
+	public static final String RESULT = "result";
+	public static final String RESPONSE = "response";
 	public static final String EXTERNALID = "externalId";
 	public static final String SAML_PHONE_ATTRIBUTE = "sunbird_saml_phone_attribute";
 	public static final String SAML_FAIL_ON_CREATE_ERROR = "sunbird_saml_fail_on_create_error";

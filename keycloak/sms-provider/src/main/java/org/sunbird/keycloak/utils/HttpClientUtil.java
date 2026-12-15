@@ -5,6 +5,7 @@ import org.apache.http.HeaderElementIterator;
 import org.apache.http.HttpEntity;
 import org.apache.http.StatusLine;
 import org.apache.http.client.methods.CloseableHttpResponse;
+import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPatch;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.conn.ConnectionKeepAliveStrategy;
@@ -98,6 +99,42 @@ public class HttpClientUtil {
           response.close();
         } catch (Exception ex) {
           logger.error("Exception occurred while closing Post response object", ex);
+        }
+      }
+    }
+  }
+
+  public static String get(String requestURL, Map<String, String> headers) {
+    CloseableHttpResponse response = null;
+    try {
+      HttpGet httpGet = new HttpGet(requestURL);
+      if (null != headers && headers.size() >= 1) {
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+          httpGet.addHeader(entry.getKey(), entry.getValue());
+        }
+      }
+
+      response = httpclient.execute(httpGet);
+      int status = response.getStatusLine().getStatusCode();
+      if (status >= 200 && status < 300) {
+        HttpEntity httpEntity = response.getEntity();
+        byte[] bytes = EntityUtils.toByteArray(httpEntity);
+        StatusLine sl = response.getStatusLine();
+        logger.info(
+          "Response from get call : " + sl.getStatusCode() + " - " + sl.getReasonPhrase());
+        return new String(bytes);
+      } else {
+        return "";
+      }
+    } catch (Exception ex) {
+      logger.error("Exception occurred while calling Get method", ex);
+      return "";
+    } finally {
+      if (null != response) {
+        try {
+          response.close();
+        } catch (Exception ex) {
+          logger.error("Exception occurred while closing Get response object", ex);
         }
       }
     }
