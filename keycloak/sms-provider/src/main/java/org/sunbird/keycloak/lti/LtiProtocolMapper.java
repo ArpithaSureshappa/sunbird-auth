@@ -190,7 +190,7 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         }
 
         String lineitemUrl = resolveHost() + LtiConstants.AGS_LINEITEM_PATH
-                + "/" + URLEncoder.encode(contentId, StandardCharsets.UTF_8) + "/lineitem/scores";
+                + "/" + URLEncoder.encode(contentId, StandardCharsets.UTF_8) + "/lineitem";
 
         Map<String, Object> agsEndpoint = new LinkedHashMap<>();
         agsEndpoint.put("scope", LtiConstants.AGS_SCOPES);
