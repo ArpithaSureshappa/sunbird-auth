@@ -76,7 +76,7 @@ public class UserSearchService {
     user.setCountryCode((String) userMap.get("countryCode"));
     user.setOrg((String) userMap.get("rootOrgId"));
     user.setOrgName((String) userMap.get("channel"));
-    extractProfessionalDetails(userMap.get("profileDetails"), user);
+    extractProfileDetails(userMap.get("profileDetails"), user);
     if ( null != userMap.get("roles") && ((List)userMap.get("roles")).size() > 0) {
       user.setRoles((List<String>) userMap.get("roles"));
     } else {
@@ -93,7 +93,7 @@ public class UserSearchService {
   }
 
   @SuppressWarnings("unchecked")
-  private static void extractProfessionalDetails(Object profileDetailsObj, User user) {
+  private static void extractProfileDetails(Object profileDetailsObj, User user) {
     if (profileDetailsObj == null) {
       return;
     }
@@ -119,6 +119,16 @@ public class UserSearchService {
         }
       } else {
         return;
+      }
+
+      // personalDetails.mobile/primaryEmail are the learner-service's own decrypted values -
+      // the same fields CheckExistingLearnerUserAuthenticator syncs on login - unlike the
+      // top-level email/phone on the lookup response, which come back masked/encrypted.
+      Object personalDetailsObj = profileDetailsMap.get(Constants.PERSONAL_DETAILS);
+      if (personalDetailsObj instanceof Map) {
+        Map<String, Object> personalDetails = (Map<String, Object>) personalDetailsObj;
+        user.setDecryptedEmail((String) personalDetails.get(Constants.PRIMARY_EMAIL));
+        user.setDecryptedPhone((String) personalDetails.get(Constants.MOBILE));
       }
 
       Object professionalDetailsObj =
@@ -151,7 +161,7 @@ public class UserSearchService {
 
     } catch (Exception ex) {
       logger.warn(
-              "UserSearchService:extractProfessionalDetails: failed to parse profileDetails",
+              "UserSearchService:extractProfileDetails: failed to parse profileDetails",
               ex
       );
     }
