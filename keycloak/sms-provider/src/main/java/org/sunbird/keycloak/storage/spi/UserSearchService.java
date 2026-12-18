@@ -128,7 +128,8 @@ public class UserSearchService {
       if (personalDetailsObj instanceof Map) {
         Map<String, Object> personalDetails = (Map<String, Object>) personalDetailsObj;
         user.setDecryptedEmail((String) personalDetails.get(Constants.PRIMARY_EMAIL));
-        user.setDecryptedPhone((String) personalDetails.get(Constants.MOBILE));
+        Object mobile = personalDetails.get(Constants.MOBILE);
+        user.setDecryptedPhone(mobile == null ? null : String.valueOf(mobile));
       }
 
       Object professionalDetailsObj =
