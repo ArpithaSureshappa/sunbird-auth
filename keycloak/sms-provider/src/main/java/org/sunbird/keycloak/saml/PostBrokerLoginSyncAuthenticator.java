@@ -3,7 +3,8 @@ package org.sunbird.keycloak.saml;
 import org.apache.commons.lang3.StringUtils;
 import org.jboss.logging.Logger;
 import org.keycloak.authentication.AuthenticationFlowContext;
-import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticator;
+import org.keycloak.authentication.Authenticator;
+import org.keycloak.authentication.authenticators.broker.util.PostBrokerLoginConstants;
 import org.keycloak.authentication.authenticators.broker.util.SerializedBrokeredIdentityContext;
 import org.keycloak.broker.provider.BrokeredIdentityContext;
 import org.keycloak.models.KeycloakSession;
@@ -33,16 +34,32 @@ import org.sunbird.keycloak.utils.Constants;
  * and calls the same learner-service update API {@link CheckExistingLearnerUserAuthenticator} uses when
  * they differ. It never blocks the login - a failed or skipped sync should never stop an otherwise
  * valid returning user from signing in.
+ *
+ * <p>Implements {@link Authenticator} directly rather than extending {@link
+ * org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticator}: that base class's
+ * {@code authenticate()} only knows how to read the <em>First Broker Login</em> flow's serialized
+ * context note ({@code BROKERED_CONTEXT_NOTE}) and throws {@code AuthenticationFlowException: Not
+ * found serialized context in clientSession} when used in Post Broker Login, which stores its context
+ * under the separate {@link PostBrokerLoginConstants#PBL_BROKERED_IDENTITY_CONTEXT} note instead.
  */
-public class PostBrokerLoginSyncAuthenticator extends AbstractIdpAuthenticator {
+public class PostBrokerLoginSyncAuthenticator implements Authenticator {
 
     private static final Logger logger = Logger.getLogger(PostBrokerLoginSyncAuthenticator.class);
 
     @Override
-    protected void authenticateImpl(
-            AuthenticationFlowContext context,
-            SerializedBrokeredIdentityContext serializedCtx,
-            BrokeredIdentityContext brokerContext) {
+    public void authenticate(AuthenticationFlowContext context) {
+        SerializedBrokeredIdentityContext serializedCtx =
+                SerializedBrokeredIdentityContext.readFromAuthenticationSession(
+                        context.getAuthenticationSession(), PostBrokerLoginConstants.PBL_BROKERED_IDENTITY_CONTEXT);
+        if (serializedCtx == null) {
+            logger.warn(
+                    "PostBrokerLoginSyncAuthenticator: no serialized brokered identity context found in the"
+                            + " authentication session; skipping sync.");
+            context.success();
+            return;
+        }
+        BrokeredIdentityContext brokerContext =
+                serializedCtx.deserialize(context.getSession(), context.getAuthenticationSession());
 
         UserModel user = context.getUser();
         if (user == null) {
@@ -111,14 +128,11 @@ public class PostBrokerLoginSyncAuthenticator extends AbstractIdpAuthenticator {
     }
 
     /**
-     * Never reached: {@link #authenticateImpl} always succeeds without rendering a form, so no user
-     * action is ever submitted back to this authenticator.
+     * Never reached: {@link #authenticate} always succeeds without rendering a form, so no user action
+     * is ever submitted back to this authenticator.
      */
     @Override
-    protected void actionImpl(
-            AuthenticationFlowContext context,
-            SerializedBrokeredIdentityContext serializedCtx,
-            BrokeredIdentityContext brokerContext) {
+    public void action(AuthenticationFlowContext context) {
         // No user interaction; nothing to do.
     }
 
@@ -132,5 +146,15 @@ public class PostBrokerLoginSyncAuthenticator extends AbstractIdpAuthenticator {
     @Override
     public boolean configuredFor(KeycloakSession session, RealmModel realm, UserModel user) {
         return true;
+    }
+
+    @Override
+    public void setRequiredActions(KeycloakSession session, RealmModel realm, UserModel user) {
+        // No required actions to set.
+    }
+
+    @Override
+    public void close() {
+        // No resources to release.
     }
 }
