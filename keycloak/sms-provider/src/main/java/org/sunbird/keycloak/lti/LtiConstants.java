@@ -56,7 +56,7 @@ public final class LtiConstants {
     public static final String HOST = "learner_portal_host";
     /** Deep Linking return URL host for this environment - a separate host from {@link #HOST}. */
     public static final String DEEPLINK_HOST = "cbp_portal_host";
-    public static final String AGS_LINEITEM_PATH = "/api/ciosIntegration/lti/ags/lineitems/lineitem/scores";
+    public static final String AGS_LINEITEM_PATH = "/api/ciosIntegration/lti/ags/lineitems/lineitem";
     public static final String AGS_LINEITEMS_PATH = "/api/ciosIntegration/lti/ags/lineitems";
 
     public static final int MAX_SUBJECT_LENGTH_FOR_LTI = 62;
