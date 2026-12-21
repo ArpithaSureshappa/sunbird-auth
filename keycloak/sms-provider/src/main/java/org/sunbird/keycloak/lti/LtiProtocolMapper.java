@@ -197,7 +197,7 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         token.getOtherClaims().put(LtiConstants.CLAIM_AGS_ENDPOINT, agsEndpoint);
 
         Map<String, Object> resourceLink = new LinkedHashMap<>();
-        resourceLink.put("id", ltiMessageHint);
+        resourceLink.put("id", contentId);
         token.getOtherClaims().put(LtiConstants.CLAIM_RESOURCE_LINK, resourceLink);
 
         // contentId is iGOT's own stable course identifier (same one used for the AGS lineitem
