@@ -349,7 +349,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
      * existing user's own org (as returned by the same lookup that found them), falling back to the
      * iGOT custodian org the same way {@link #createLearnerUser} does if that's blank.
      */
-    private boolean updateLearnerUser(User existingUser, String email, String phone) {
+    static boolean updateLearnerUser(User existingUser, String email, String phone) {
         Map<String, Object> personalDetails = new LinkedHashMap<>();
         personalDetails.put(Constants.MOBILE, phone);
         personalDetails.put(Constants.PRIMARY_EMAIL, email);
@@ -386,7 +386,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
     }
 
     /** Shared success parsing for the create/update learner-service responses (same response shape). */
-    private boolean parseSuccess(String response, String callerLabel) {
+    static boolean parseSuccess(String response, String callerLabel) {
         if (StringUtils.isBlank(response)) {
             return false;
         }
@@ -414,7 +414,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
     }
 
     /** Read an env-var-backed config value, falling back to the supplied default. */
-    private String config(String envVar, String defaultValue) {
+    static String config(String envVar, String defaultValue) {
         String value = StringUtils.trimToEmpty(System.getenv(envVar));
         return StringUtils.isNotBlank(value) ? value : StringUtils.trimToEmpty(defaultValue);
     }
@@ -442,7 +442,7 @@ public class CheckExistingLearnerUserAuthenticator extends AbstractIdpAuthentica
      * Headers for the create call. {@code sunbird_authorization} holds a bare token; the {@code
      * Bearer} prefix is added here.
      */
-    private Map<String, String> buildHeaders() {
+    static Map<String, String> buildHeaders() {
         Map<String, String> headers = new HashMap<>();
         headers.put(Constants.CONTENT_TYPE, Constants.APPLICATION_JSON);
         String auth = System.getenv(Constants.SUNBIRD_LMS_AUTHORIZATION);
