@@ -162,8 +162,11 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         deepLinkingSettings.put("accept_multiple", true);
         deepLinkingSettings.put("data", ltiMessageHint);
         token.getOtherClaims().put(LtiConstants.CLAIM_DEEP_LINKING_SETTINGS, deepLinkingSettings);
-        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
-                buildContextClaim(deploymentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
+        // No context claim here (unlike the resource-link launch below, which has a real,
+        // course-specific id to send): deploymentId is not a per-course context id, and Coursera's
+        // Deep Linking response has been observed defaulting content_items[0].custom.
+        // coursera_source_context_id to whatever context.id we send - sending deploymentId made it
+        // echo back "1" instead of null for every course.
     }
 
     private static Map<String, Object> buildContextClaim(String id, String label, String title) {
