@@ -193,6 +193,7 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         Map<String, Object> agsEndpoint = new LinkedHashMap<>();
         agsEndpoint.put("scope", LtiConstants.AGS_SCOPES);
         agsEndpoint.put("lineitem", lineitemUrl);
+        agsEndpoint.put("lineitems", resolveHost() + LtiConstants.AGS_LINEITEMS_PATH);
         token.getOtherClaims().put(LtiConstants.CLAIM_AGS_ENDPOINT, agsEndpoint);
 
         Map<String, Object> resourceLink = new LinkedHashMap<>();
