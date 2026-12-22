@@ -29,10 +29,6 @@ public final class LtiConstants {
     public static final String CLAIM_DEPLOYMENT_ID = "https://purl.imsglobal.org/spec/lti/claim/deployment_id";
     public static final String CLAIM_TARGET_LINK_URI = "https://purl.imsglobal.org/spec/lti/claim/target_link_uri";
     public static final String CLAIM_RESOURCE_LINK = "https://purl.imsglobal.org/spec/lti/claim/resource_link";
-    public static final String CLAIM_CONTEXT = "https://purl.imsglobal.org/spec/lti/claim/context";
-    public static final String CONTEXT_TYPE_COURSE_SECTION = "http://purl.imsglobal.org/vocab/lis/v2/course#CourseSection";
-    /** Context claim's label/title aren't sourced from real course data - always this fixed value. */
-    public static final String CONTEXT_DEFAULT_NAME = "iGOT Course";
     public static final String CLAIM_ROLES = "https://purl.imsglobal.org/spec/lti/claim/roles";
     public static final String CLAIM_CUSTOM = "https://purl.imsglobal.org/spec/lti/claim/custom";
     public static final String CLAIM_DEEP_LINKING_SETTINGS = "https://purl.imsglobal.org/spec/lti-dl/claim/deep_linking_settings";
@@ -52,10 +48,9 @@ public final class LtiConstants {
             "https://purl.imsglobal.org/spec/lti-ags/scope/result.readonly",
             "https://purl.imsglobal.org/spec/lti-ags/scope/score"
     );
-    /** Course launch (AGS lineitem URL) host for this environment. */
-    public static final String HOST = "learner_portal_host";
-    /** Deep Linking return URL host for this environment - a separate host from {@link #HOST}. */
-    public static final String DEEPLINK_HOST = "cbp_portal_host";
+    /** Env var holding cios-content-service's own direct base URL (not the Kong-routed public
+     *  one) - AGS calls go straight to the service, not through the gateway. */
+    public static final String HOST = "https://portal.dev.karmayogibharat.net";
     public static final String AGS_LINEITEM_PATH = "/api/ciosIntegration/lti/ags/lineitems/lineitem";
 
     public static final int MAX_SUBJECT_LENGTH_FOR_LTI = 62;
