@@ -162,8 +162,6 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         deepLinkingSettings.put("accept_multiple", true);
         deepLinkingSettings.put("data", ltiMessageHint);
         token.getOtherClaims().put(LtiConstants.CLAIM_DEEP_LINKING_SETTINGS, deepLinkingSettings);
-        token.getOtherClaims().put(LtiConstants.CLAIM_CONTEXT,
-                buildContextClaim(deploymentId, LtiConstants.CONTEXT_DEFAULT_NAME, LtiConstants.CONTEXT_DEFAULT_NAME));
     }
 
     private static Map<String, Object> buildContextClaim(String id, String label, String title) {
