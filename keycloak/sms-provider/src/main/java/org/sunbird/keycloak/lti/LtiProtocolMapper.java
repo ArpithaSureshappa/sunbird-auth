@@ -97,6 +97,29 @@ public class LtiProtocolMapper extends AbstractOIDCProtocolMapper
         }
 
         logger.info("LtiProtocolMapper: LTI claims injected successfully");
+        logFullClaimsIfEnabled(token);
+    }
+
+    /**
+     * Logs the exact claim set that will be encoded into the id_token - the closest
+     * server-side equivalent to seeing the form_post response body, since this mapper never
+     * sees the final rendered HTML (Keycloak's own OIDC endpoint builds that afterward, outside
+     * any SPI extension point). Gated behind {@link LtiConstants#LOG_FULL_CLAIMS_ENV} because
+     * this includes the token's subject and other PII - leave this unset outside a controlled
+     * debugging session.
+     */
+    private static void logFullClaimsIfEnabled(IDToken token) {
+        if (!"true".equalsIgnoreCase(System.getenv(LtiConstants.LOG_FULL_CLAIMS_ENV))) {
+            return;
+        }
+        try {
+            Map<String, Object> claimsSnapshot = new LinkedHashMap<>(token.getOtherClaims());
+            claimsSnapshot.put("sub", token.getSubject());
+            String claimsJson = new ObjectMapper().writeValueAsString(claimsSnapshot);
+            logger.infov("LtiProtocolMapper: [DEBUG, contains PII] full id_token claim set = {0}", claimsJson);
+        } catch (Exception e) {
+            logger.warn("LtiProtocolMapper: failed to serialize claims for debug logging", e);
+        }
     }
 
     private record ClientSessionNotes(String ltiMessageHint, String redirectUri, String ltiDeploymentId) {

@@ -64,4 +64,9 @@ public final class LtiConstants {
             "http://purl.imsglobal.org/vocab/lis/v2/membership#Learner";
     public static final String INSTRUCTOR_ROLE =
             "http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor";
+
+    /** Set to "true" in the Keycloak pod's env to log the full LTI claim set (contains PII -
+     *  the id_token's subject/roles/etc.) at INFO level for debugging. Off by default - never
+     *  enable this on an environment whose logs aren't access-restricted. */
+    public static final String LOG_FULL_CLAIMS_ENV = "lti_debug_log_full_claims";
 }
